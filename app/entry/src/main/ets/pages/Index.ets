@@ -410,6 +410,15 @@ struct Index {
     return { id: '', name: '其他', color: Tokens.muted };
   }
 
+  // ForEach 的 key 生成器。只用 id 的话，修改标题或科目后 key 没变，
+  // ArkUI 会复用旧节点，列表继续显示改之前的内容；把行上真正展示的字段并进 key，
+  // 只有内容变化的那一行会重建。
+  private itemKey(item: StudyItem): string {
+    return item.id + '|' + item.title + '|' + item.subjectId + '|'
+      + item.createdAt.toString() + '|' + item.nextReviewAt.toString() + '|'
+      + item.reviewCount.toString() + '|' + item.status;
+  }
+
   private subjectInk(color: string): string {
     const raw = color.startsWith('#') ? color.substring(1) : color;
     if (raw.length < 6) {
@@ -1692,6 +1701,7 @@ struct Index {
       fsrsVersion: this.actionItem.fsrsVersion
     };
     this.items = this.items.map((item: StudyItem) => item.id === updated.id ? updated : item);
+    this.actionItem = updated;
     this.showItemActions = false;
     this.persist();
     this.toast(this.t('toastModified'));
@@ -2155,7 +2165,7 @@ struct Index {
               .transition(TransitionEffect.OPACITY
                 .combine(TransitionEffect.translate({ y: this.mv(12) }))
                 .animation({ duration: 280, curve: Motion.decel() }))
-            }, (item: StudyItem) => item.id)
+            }, (item: StudyItem) => this.itemKey(item))
           }
           if (this.dueItems().length === 0 && this.todayCreatedItems().length > 0 && !this.isWide) {
             Row()
@@ -2292,7 +2302,7 @@ struct Index {
         .gesture(LongPressGesture().onAction(() => {
           this.openItemActions(item);
         }))
-      }, (item: StudyItem) => item.id)
+      }, (item: StudyItem) => this.itemKey(item))
     }
     .width('100%')
   }
@@ -2775,7 +2785,7 @@ struct Index {
                 .width('100%')
                 .alignItems(VerticalAlign.Top)
               }
-          }, (item: StudyItem) => item.id)
+          }, (item: StudyItem) => this.itemKey(item))
         }
         .layoutWeight(1)
         .width('100%')
@@ -2886,7 +2896,7 @@ struct Index {
                     .borderRadius(10)
                     .margin({ right: 6, bottom: 6 })
                     .constraintSize({ maxWidth: '100%' })
-                  }, (item: StudyItem) => item.id)
+                  }, (item: StudyItem) => this.itemKey(item))
                 }
               }
               .layoutWeight(1)
