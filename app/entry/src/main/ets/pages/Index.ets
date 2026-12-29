@@ -10,14 +10,48 @@ import { FocusAlert } from '../services/FocusAlert';
 import { Tokens, Motion } from '../theme/Tokens';
 import { I18n, LanguageOption } from '../services/I18n';
 
+class RecordsDataSource implements IDataSource {
+  private rows: StudyItem[] = [];
+  private listeners: DataChangeListener[] = [];
+
+  totalCount(): number {
+    return this.rows.length;
+  }
+
+  getData(index: number): StudyItem {
+    return this.rows[index];
+  }
+
+  registerDataChangeListener(listener: DataChangeListener): void {
+    if (this.listeners.indexOf(listener) < 0) {
+      this.listeners.push(listener);
+    }
+  }
+
+  unregisterDataChangeListener(listener: DataChangeListener): void {
+    const index: number = this.listeners.indexOf(listener);
+    if (index >= 0) {
+      this.listeners.splice(index, 1);
+    }
+  }
+
+  reload(rows: StudyItem[]): void {
+    this.rows = rows;
+    this.listeners.forEach((listener: DataChangeListener) => {
+      listener.onDataReloaded();
+    });
+  }
+}
+
 @Entry
 @Component
 struct Index {
-  @State items: StudyItem[] = [];
+  private readonly recordsSource: RecordsDataSource = new RecordsDataSource();
+  @State @Watch('refreshRecords') items: StudyItem[] = [];
   @State logs: ReviewLog[] = [];
   @State subjects: Subject[] = [];
   @State settings: Settings = createDefaultData().settings;
-  @State tab: number = 0;
+  @State @Watch('refreshRecords') tab: number = 0;
   @StorageProp('topInset') topInset: number = 0;
   @StorageProp('bottomInset') bottomInset: number = 0;
   @State isWide: boolean = true;
@@ -443,10 +477,16 @@ struct Index {
     return result;
   }
 
-  private sortedItems(): StudyItem[] {
+  private refreshRecords(): void {
+    if (this.tab !== 1) {
+      if (this.recordsSource.totalCount() > 0) {
+        this.recordsSource.reload([]);
+      }
+      return;
+    }
     const result = this.items.slice();
     result.sort((a: StudyItem, b: StudyItem) => b.createdAt - a.createdAt);
-    return result;
+    this.recordsSource.reload(result);
   }
 
   private todayCreatedItems(): StudyItem[] {
@@ -2698,7 +2738,7 @@ struct Index {
           .margin({ top: 80 })
       } else {
         List() {
-          ForEach(this.sortedItems(), (item: StudyItem, index: number) => {
+          LazyForEach(this.recordsSource, (item: StudyItem, index: number) => {
             ListItem() {
               Row() {
                 // 时间轴：竖线从上往下生长，长到哪行哪行被牵出来
